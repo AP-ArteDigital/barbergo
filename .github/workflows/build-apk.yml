@@ -1,0 +1,63 @@
+name: Compilación Automática de APKs (BarberGo & BarberGo Pro)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch: # Permite compilar manualmente con un clic en GitHub
+
+jobs:
+  build-apks:
+    name: Compilar APKs Android
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Clonar Repositorio
+        uses: actions/checkout@v4
+
+      - name: ☕ Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 🤖 Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 🟢 Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: 📦 Instalar Dependencias
+        run: npm ci || npm install
+
+      - name: 🛠️ Compilar Aplicaciones Web (Cliente & Pro)
+        run: npm run build:apps
+
+      - name: 🔄 Sincronizar con Capacitor Android
+        run: npx cap sync android
+
+      - name: 🔐 Conceder permisos de ejecución a Gradle
+        run: chmod +x android/gradlew
+
+      - name: 🔨 Compilar APKs (BarberGo Cliente & BarberGo Pro)
+        run: |
+          cd android
+          ./gradlew assembleClientDebug assembleProDebug --stacktrace
+
+      - name: 📤 Publicar APK Cliente como Artefacto Descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BarberGo-Cliente-Debug.apk
+          path: android/app/build/outputs/apk/client/debug/app-client-debug.apk
+          retention-days: 14
+
+      - name: 📤 Publicar APK Barbero Pro como Artefacto Descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BarberGo-Pro-Debug.apk
+          path: android/app/build/outputs/apk/pro/debug/app-pro-debug.apk
+          retention-days: 14
